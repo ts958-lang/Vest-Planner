@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Vest planner</title>
+<meta name="claude:search" content="A planner for tech employees with RSUs, ISOs or ESPP shares. Enter a vest, your tax lots and your target concentration to get a tax set-aside amount, how many shares to sell, which lots to sell first, a wash-sale warning and a rough ISO AMT exposure. Similar to equity compensation calculators.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>
+:root{box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);
+--bg:#eef1f6;--surf:#fff;--ink:#14203a;--mute:#596580;--line:#d3d9e5;--acc:#1f4fd8;--warn:#a15c00;--warnb:#fdf0d8;--good:#1d7a4a;--plan:#14203a;--plant:#f3f6ff}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0e1424;--surf:#161e33;--ink:#e8edf9;--mute:#9aa7c4;--line:#2a3555;--acc:#7da2ff;--warn:#ffc266;--warnb:#3a2e17;--good:#7fd9a4;--plan:#1d2a4d;--plant:#f3f6ff}}
+:root[data-theme="dark"]{--bg:#0e1424;--surf:#161e33;--ink:#e8edf9;--mute:#9aa7c4;--line:#2a3555;--acc:#7da2ff;--warn:#ffc266;--warnb:#3a2e17;--good:#7fd9a4;--plan:#1d2a4d;--plant:#f3f6ff}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Inter","Segoe UI",system-ui,sans-serif}
+main{max-width:860px;margin:0 auto;padding:20px 16px 56px}
+h1{font:800 32px/1.1 "Inter",system-ui,sans-serif;letter-spacing:-.02em;margin:6px 0 6px}
+h2{font:700 17px "Inter",system-ui,sans-serif;margin:0 0 4px}
+.sub{color:var(--mute);margin:0 0 18px;max-width:60ch}
+.plan{background:var(--plan);color:var(--plant);border-radius:10px;padding:20px 20px 14px;margin-bottom:18px}
+.plan h2{color:var(--plant);opacity:.75;font-weight:600;margin-bottom:10px}
+.plan p{margin:0 0 12px;font-size:17px;line-height:1.45}
+.plan b{color:#ffd37a}
+.plan .w{background:var(--warnb);color:var(--warn);padding:8px 10px;border-radius:6px;font-size:15px}
+.plan .w b{color:inherit}
+section{background:var(--surf);border:1px solid var(--line);border-radius:8px;padding:16px;margin-bottom:14px}
+.hint{color:var(--mute);font-size:14px;margin:0 0 12px}
+.g{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px}
+label{font-size:13px;color:var(--mute);display:flex;flex-direction:column;gap:4px;font-weight:500}
+input,button{font:inherit;font-size:15px;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:5px;padding:7px 9px;width:100%}
+button{background:var(--acc);color:#fff;border-color:var(--acc);font-weight:600;cursor:pointer;width:auto;padding:9px 16px}
+:is(input,button):focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.sc{overflow-x:auto}table{border-collapse:collapse;width:100%;min-width:520px;font-size:14px}
+th{text-align:left;color:var(--mute);font-weight:500;padding:5px 6px;border-bottom:1px solid var(--line)}
+td{padding:6px;border-bottom:1px solid var(--line)}td input{width:110px}
+.small{font-size:13px;color:var(--mute)}
+textarea{width:100%;height:130px;font:13px ui-monospace,Menlo,monospace;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:5px;padding:8px}
+</style>
+</head>
+<body>
+<main>
+<h1>Vest planner</h1>
+<p class="sub">For people paid in company stock. Enter your next vest and your shares. You get a tax set-aside, a sell amount, a lot order and a wash-sale warning. Sample numbers are filled in; replace them with yours.</p>
+
+<div class="plan" id="plan" aria-live="polite"></div>
+
+<section>
+<h2>Next vest</h2>
+<p class="hint">Employers usually withhold federal tax at a flat 22%, but your real rate is often higher. The gap is what you owe in April.</p>
+<div class="g">
+<label>Shares vesting<input id="vs" type="number" value="500"></label>
+<label>Current share price ($)<input id="px" type="number" value="180"></label>
+<label>Total rate withheld (%)<input id="wh" type="number" value="30"></label>
+<label>Your real marginal rate (%)<input id="mr" type="number" value="41"></label>
+<label>Vest date<input id="vd" type="date" value="2027-01-10"></label>
+</div>
+<p class="small">Marginal rate = federal bracket + state + Medicare. Check both rates against your pay stub and last return.</p>
+</section>
+
+<section>
+<h2>Your company-stock lots</h2>
+<div class="sc"><table id="lots"></table></div>
+<div class="g" style="margin-top:12px">
+<label>Other investments ($)<input id="oth" type="number" value="240000"></label>
+<label>Max in company stock (%)<input id="tc" type="number" value="10"></label>
+<label>Long-term gains rate (%)<input id="lr" type="number" value="24"></label>
+<label>Planned sale date<input id="sd" type="date"></label>
+<label>ESPP purchase date<input id="ed" type="date" value="2027-01-31"></label>
+</div>
+</section>
+
+<section>
+<h2>ISO exercise (optional)</h2>
+<p class="hint">Exercising ISOs creates a taxable AMT preference on the spread even though you sold nothing.</p>
+<div class="g">
+<label>ISO shares<input id="is" type="number" value="2000"></label>
+<label>Strike ($)<input id="ik" type="number" value="12"></label>
+<label>Current 409A or market value ($)<input id="iv" type="number" value="60"></label>
+<label>AMT rate used (%)<input id="ar" type="number" value="26"></label>
+</div>
+</section>
+
+<section>
+<h2>Share this plan</h2>
+<button id="cp">Copy plan as text</button>
+<textarea id="tx" hidden readonly aria-label="Plan text"></textarea>
+<p class="small">These are estimates for planning. They are not tax or investment advice, and AMT in particular depends on your full return. Have a CPA review before you act.</p>
+</section>
+</main>
+<script>
+const $=id=>document.getElementById(id),N=id=>+$(id).value||0,F=x=>(x<0?'-':'')+'$'+Math.round(Math.abs(x)).toLocaleString('en-US'),D=864e5;
+const L=[[300,120,'2024-03-15'],[200,210,'2025-06-20'],[150,150,'2026-09-15']];
+$('sd').value=new Date().toISOString().slice(0,10);
+$('lots').innerHTML='<tr><th>Shares</th><th>Cost per share ($)</th><th>Date acquired</th></tr>'+L.map((l,i)=>`<tr><td><input type="number" value="${l[0]}" data-i="${i}" data-f="0"></td><td><input type="number" value="${l[1]}" data-i="${i}" data-f="1"></td><td><input type="date" value="${l[2]}" data-i="${i}" data-f="2"></td></tr>`).join('');
+const nd=d=>new Date(d+'T00:00:00Z').toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric',timeZone:'UTC'});
+function calc(){
+const px=N('px'),vs=N('vs'),gross=vs*px,gap=(N('mr')-N('wh'))/100,aside=Math.max(0,gross*gap);
+const held=L.reduce((a,l)=>a+l[0],0),netV=vs*(1-N('wh')/100)*0+vs*(1-N('wh')/100);
+const V=(held+netV)*px,T=V+N('oth'),pct=T?V/T*100:0,sellAmt=Math.max(0,V-N('tc')/100*T),sellSh=Math.min(held,Math.ceil(sellAmt/px));
+const sale=Date.parse($('sd').value+'T00:00:00Z'),dates=[$('vd').value,$('ed').value].filter(Boolean);
+const near=dates.filter(d=>Math.abs(Date.parse(d+'T00:00:00Z')-sale)<=30*D);
+const now=Date.now(),lots=L.map(l=>({sh:l[0],b:l[1],g:px-l[1],lt:now-Date.parse(l[2]+'T00:00:00Z')>365*D,d:l[2]}));
+lots.sort((a,b)=>near.length?((a.g<0)-(b.g<0))||a.g-b.g:a.g-b.g);
+let rem=sellSh,st=0,lg=0,steps=[],lossHit=false;
+for(const l of lots){if(rem<=0)break;const t=Math.min(rem,l.sh);rem-=t;const g=t*l.g;(l.lt?lg+=g:st+=g);if(g<0)lossHit=true;
+steps.push(`${t} sh bought ${nd(l.d)} at $${l.b}: ${g<0?'loss':'gain'} ${F(Math.abs(g))} (${l.lt?'long':'short'}-term)`)}
+const tax=Math.max(0,st*N('mr')/100+lg*N('lr')/100);
+const spread=N('is')*(N('iv')-N('ik')),amt=Math.max(0,spread)*N('ar')/100,cash=N('is')*N('ik');
+let h=[];
+h.push(`Set aside <b>${F(aside)}</b> for the April tax bill. This vest is worth ${F(gross)}, and withholding covers about ${N('wh')}% while you’re taxed near ${N('mr')}%.`);
+h.push(sellSh>0?`Sell <b>${sellSh} shares</b> (about ${F(sellSh*px)}) to bring company stock from ${pct.toFixed(0)}% down to ${N('tc')}% of your portfolio. Estimated tax on that sale: <b>${F(tax)}</b>.`:`Company stock is about ${pct.toFixed(0)}% of your portfolio, already within your ${N('tc')}% cap. No sale needed.`);
+if(steps.length)h.push('Sell in this order: '+steps.join('; ')+'.');
+if(near.length&&lossHit)h.push(`<span class="w"><b>Wash-sale risk:</b> this plan sells shares at a loss within 30 days of your ${near.map(nd).join(' and ')} share purchase. The loss could be disallowed. Sell on or before ${nd(new Date(Math.min(...near.map(d=>Date.parse(d+'T00:00:00Z')))-31*D).toISOString().slice(0,10))}, wait until 31 days after the purchase, or sell only gain lots.</span>`);
+else if(near.length)h.push(`Your sale is within 30 days of a vest or ESPP purchase, but it sells no loss lots, so a wash sale isn’t triggered.`);
+else if(sellSh>0)h.push('No vest or ESPP purchase falls within 30 days of your sale, so no wash-sale conflict.');
+if(N('is')>0)h.push(`Exercising ${N('is')} ISOs costs ${F(cash)} in cash and creates a ${F(spread)} AMT preference. <b>AMT could be up to about ${F(amt)}</b>. Your real figure depends on your other income, so have it modeled before you exercise.`);
+$('plan').innerHTML='<h2>Your plan</h2>'+h.map(x=>x.startsWith('<span')?`<p>${x}</p>`:`<p>${x}</p>`).join('');
+$('tx').value=$('plan').innerText.replace('Your plan\n','')}
+document.addEventListener('input',e=>{const d=e.target.dataset;if(d&&d.i!==undefined)L[d.i][d.f]=d.f==='2'?e.target.value:(+e.target.value||0);calc()});
+$('cp').onclick=()=>{const t=$('tx');t.hidden=false;t.select();let ok=false;try{ok=document.execCommand('copy')}catch(x){}$('cp').textContent=ok?'Copied':'Select and copy the text below'};
+calc();
+</script>
+</body>
+</html>
